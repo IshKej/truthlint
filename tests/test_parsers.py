@@ -134,6 +134,26 @@ def test_makefile_targets():
     assert [r.text for r in mk.recipes][:2] == ["pytest", "python setup.py"]
 
 
+def test_makefile_define_blocks_are_ignored():
+    mk = parse_makefile(
+        "define BROWSER_PYSCRIPT\n"
+        "import webbrowser\n"
+        'webbrowser.open("file://" + "index.html")\n'
+        "define INNER\n"
+        "nested: dep\n"
+        "endef\n"
+        "endef\n"
+        "export BROWSER_PYSCRIPT\n"
+        "\n"
+        "docs:\n"
+        "\techo ok\n",
+        "Makefile",
+    )
+    assert set(mk.targets) == {"docs"}
+    assert mk.prerequisites["docs"] == []
+    assert [r.text for r in mk.recipes] == ["echo ok"]
+
+
 # ------------------------------------------------------------------ source
 
 

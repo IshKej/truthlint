@@ -6,6 +6,8 @@ import re
 from dataclasses import dataclass, field
 
 _TARGET = re.compile(r"^([^\s:=#][^:=#]*?)\s*(::?)(?![=])\s*(.*)$")
+_DEFINE = re.compile(r"^(?:(?:export|override)\s+)?define(?:\s|$)")
+_ENDEF = re.compile(r"^endef(?:\s|$)")
 _ASSIGN = re.compile(
     r"^\s*(?:export\s+|override\s+)?[A-Za-z_][A-Za-z0-9_.-]*\s*(?::{1,3}=|\?=|\+=|!=|=)"
 )
@@ -58,6 +60,7 @@ def parse_makefile(text: str, path: str) -> Makefile:
     mk = Makefile(path)
     lines = text.splitlines()
     current: list[str] = []
+    define_depth = 0
     i = 0
     while i < len(lines):
         raw = lines[i]
@@ -67,6 +70,16 @@ def parse_makefile(text: str, path: str) -> Makefile:
             i += 1
             raw = raw[:-1] + " " + lines[i].strip()
         i += 1
+        # the body of a multi-line variable is not Makefile syntax
+        stripped = raw.strip()
+        if _DEFINE.match(stripped):
+            define_depth += 1
+            current = []
+            continue
+        if define_depth:
+            if _ENDEF.match(stripped):
+                define_depth -= 1
+            continue
         if raw.startswith("\t"):
             if current:
                 body = raw.lstrip("\t").lstrip("@-+ ")
